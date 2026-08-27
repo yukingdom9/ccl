@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>車選び比較表</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%97%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="page">
+
+  <div class="conn-banner" id="connBanner" hidden>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="13"></line><circle cx="12" cy="16" r="0.6" fill="currentColor" stroke="none"></circle></svg>
+    <span>ブラウザの保存領域を利用できないため、変更内容を保存できません。プライベートブラウジング設定やブラウザのサイトデータ設定を確認してください。</span>
+  </div>
+
+  <header class="hero">
+    <div class="eyebrow">Ownership Cost Simulator</div>
+    <h1>車選び比較表</h1>
+    <p>車の情報をデータ入力すると、売却予想額・燃料代・自動車税・メンテ費から「年間いくらかかるか」を試算し、複数台を横並びで総合的な価格を比較できます。編集した車種データはブラウザの保存領域に保存されます。</p>
+  </header>
+
+  <section class="condition-bar" aria-labelledby="cond-h">
+    <h2 id="cond-h" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);">比較条件</h2>
+    <div class="condition-row" id="conditionRow"></div>
+    <div class="condition-note">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="11" x2="12" y2="16"></line><circle cx="12" cy="8" r="0.6" fill="currentColor" stroke="none"></circle></svg>
+      この条件をすべての車に適用して比較します。
+    </div>
+  </section>
+
+  <section class="comparison" aria-labelledby="cmp-h">
+    <div class="section-head">
+      <h2 id="cmp-h">車を比較する</h2>
+      <span class="hint">車種・グレードを選ぶと乗り出し価格や燃費が自動入力されます。金額は書き換え可能です</span>
+    </div>
+    <div class="table-scroll">
+      <div class="table-panel">
+        <div class="compare-grid" id="compareGrid"></div>
+      </div>
+    </div>
+  </section>
+
+  <details class="fleet-editor" id="fleetEditor">
+    <summary>車種データを管理する（追加・編集・削除）</summary>
+    <div class="fleet-body">
+      <p>比較表のプルダウンに出てくる車種マスタです。乗り出し価格・燃費・税区分・画像URLなどは目安値なので、実際の見積書に合わせて自由に編集できます。画像URLを空欄にすると自動でシルエット画像が表示されます。ここでの変更はすぐに比較表へ反映されます。</p>
+      <div class="fleet-table-wrap">
+        <table class="fleet-table" id="fleetTable">
+          <thead></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="fleet-actions">
+        <button class="btn" id="addFleetRow" type="button">＋ 新しい車種を追加</button>
+        <button class="btn ghost" id="resetFleet" type="button">初期データに戻す</button>
+      </div>
+    </div>
+  </details>
+
+  <footer>
+    <strong>この試算について：</strong>掲載している乗り出し価格・燃費・税額・メンテ費用は比較用のおおよその目安です。実際の金額はディーラーの見積書、車検証記載の排気量、任意保険料などにより変わります。購入の最終判断は必ず販売店・公式資料でご確認ください。自動車税は2019年10月以降登録の新税率をもとにした概算、メンテ費は消耗品費と車検費用（2年ごと）を年あたりに均した目安です。車の画像は車種を自動判定したシルエットで、実車の外観とは異なります。<br>
+    入力したデータは、このブラウザのlocalStorageにのみ保存され、外部には送信されません。ブラウザのサイトデータを削除すると入力内容も消去されます。
+  </footer>
+
+</div>
+
+<script src="js/script.js"></script>
+</body>
+</html>
