@@ -537,20 +537,170 @@
     }).join("");
   }
 
+  /* ---- 列の並び替え（Excelのフィルターのような昇順/降順） ---- */
+  var FLEET_COLUMNS = [
+    {field:"maker", label:"メーカー"},
+    {field:"model", label:"モデル"},
+    {field:"grade", label:"グレード"},
+    {field:"price", label:"乗り出し価格(円)", numeric:true, numH:true},
+    {field:"economy", label:"燃費/電費", numeric:true, numH:true},
+    {field:"fuelType", label:"燃料種別", labelMap:FUEL_TYPES},
+    {field:"taxClass", label:"税区分", labelMap:TAX_LABELS},
+    {field:"resaleTrend", label:"リセール傾向", labelMap:RESALE_LABELS},
+    {field:"bodyType", label:"車種アイコン", labelMap:BODY_TYPE_LABELS},
+    {field:"maintBase", label:"年間メンテ目安(円)", numeric:true, numH:true},
+    {field:"shakenCost", label:"車検費用/2年(円)", numeric:true, numH:true},
+    {field:"imageUrl", label:"画像URL(任意)"}
+  ];
+  var fleetSort = { field:null, dir:"asc" }; // dir: "asc" | "desc"
+
+  function fleetSortValue(entry, col){
+    if(col.numeric){ var n = parseFloat(entry[col.field]); return isNaN(n) ? 0 : n; }
+    if(col.labelMap){ return col.labelMap[entry[col.field]] || entry[col.field] || ""; }
+    return entry[col.field] == null ? "" : String(entry[col.field]);
+  }
+
+  function buildFleetTheadHTML(){
+    var ths = FLEET_COLUMNS.map(function(col){
+      var sorted = fleetSort.field === col.field;
+      var thClass = col.numH ? ' class="num-h"' : '';
+      var wrapClass = "th-wrap" + (sorted ? " sorted-" + fleetSort.dir : "");
+      var menuItems =
+        '<button type="button" data-field="'+col.field+'" data-dir="asc">昇順で並び替え</button>'+
+        '<button type="button" data-field="'+col.field+'" data-dir="desc">降順で並び替え</button>'+
+        (sorted ? '<button type="button" data-field="'+col.field+'" data-dir="none">並び替えを解除</button>' : '');
+      return '<th'+thClass+'>'+
+        '<span class="'+wrapClass+'">'+
+          '<span class="th-label">'+esc(col.label)+'</span>'+
+          '<button type="button" class="th-sort-btn" data-field="'+col.field+'" title="並び替え" aria-label="'+esc(col.label)+'を並び替え">'+
+            '<svg width="9" height="11" viewBox="0 0 9 11" aria-hidden="true"><path class="tri-up" d="M4.5 0L8 4H1Z"></path><path class="tri-down" d="M4.5 11L1 7H8Z"></path></svg>'+
+          '</button>'+
+          '<div class="th-sort-menu" data-menu="'+col.field+'" hidden>'+menuItems+'</div>'+
+        '</span></th>';
+    }).join("");
+    return "<tr>" + ths + "<th></th></tr>";
+  }
+
+  function fleetTableEl(){ return document.getElementById("fleetTable"); }
+  function closeAllSortMenus(){
+    var table = fleetTableEl();
+    if(!table) return;
+    Array.prototype.forEach.call(table.querySelectorAll(".th-sort-menu"), function(m){ m.hidden = true; });
+  }
+  function handleFleetTheadClick(ev){
+    var btn = ev.target.closest(".th-sort-btn");
+    if(btn){
+      var field = btn.dataset.field;
+      var menu = fleetTableEl().querySelector('.th-sort-menu[data-menu="'+field+'"]');
+      var willOpen = menu && menu.hidden;
+      closeAllSortMenus();
+      if(menu) menu.hidden = !willOpen;
+      return;
+    }
+    var item = ev.target.closest(".th-sort-menu button");
+    if(item){
+      var f = item.dataset.field, dir = item.dataset.dir;
+      if(dir === "none"){ fleetSort.field = null; fleetSort.dir = "asc"; }
+      else { fleetSort.field = f; fleetSort.dir = dir; }
+      renderFleetTable();
+    }
+  }
+  document.addEventListener("click", function(ev){
+    if(!ev.target.closest(".th-sort-menu") && !ev.target.closest(".th-sort-btn")){
+      closeAllSortMenus();
+    }
+  });
+
+  /* ---- JSONエクスポート / インポート ---- */
+  function exportFleetJSON(){
+    var data = JSON.stringify(state.master, null, 2);
+    var blob = new Blob([data], {type:"application/json"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    var ts = new Date();
+    function pad(n){ return String(n).padStart(2,"0"); }
+    a.href = url;
+    a.download = "car-fleet-" + ts.getFullYear() + pad(ts.getMonth()+1) + pad(ts.getDate()) + ".json";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function sanitizeImportedEntry(raw, idx){
+    raw = (raw && typeof raw === "object") ? raw : {};
+    var fallbackId = "import-" + Date.now().toString(36) + "-" + idx;
+    var price = parseFloat(raw.price), economy = parseFloat(raw.economy),
+        maintBase = parseFloat(raw.maintBase), shakenCost = parseFloat(raw.shakenCost);
+    return {
+      id: (typeof raw.id === "string" && raw.id) ? raw.id : fallbackId,
+      maker: raw.maker ? String(raw.maker) : "メーカー名",
+      model: raw.model ? String(raw.model) : "モデル名",
+      grade: raw.grade ? String(raw.grade) : "グレード名",
+      price: isNaN(price) ? 0 : price,
+      fuelType: FUEL_TYPES[raw.fuelType] ? raw.fuelType : "regular",
+      economy: isNaN(economy) ? 15 : economy,
+      taxClass: TAX_TABLE.hasOwnProperty(raw.taxClass) ? raw.taxClass : "to1500",
+      resaleTrend: RESALE_CURVES.hasOwnProperty(raw.resaleTrend) ? raw.resaleTrend : "standard",
+      maintBase: isNaN(maintBase) ? 45000 : maintBase,
+      shakenCost: isNaN(shakenCost) ? 90000 : shakenCost,
+      bodyType: BODY_TYPE_LABELS.hasOwnProperty(raw.bodyType) ? raw.bodyType : "hatch",
+      imageUrl: raw.imageUrl ? String(raw.imageUrl) : ""
+    };
+  }
+
+  function importFleetJSON(text){
+    var parsed;
+    try{ parsed = JSON.parse(text); }
+    catch(err){ window.alert("JSONの形式が正しくありません。ファイルの内容を確認してください。"); return; }
+
+    var list = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.master) ? parsed.master : null);
+    if(!list){ window.alert("車種データの配列が見つかりませんでした。エクスポートしたJSONファイルを指定してください。"); return; }
+    if(!list.length){ window.alert("インポートする車種データがありません。"); return; }
+    if(!window.confirm(list.length + "件の車種データをインポートします。現在の車種データはすべて置き換えられます。よろしいですか？")) return;
+
+    var seenIds = {};
+    var sanitized = list.map(function(raw, idx){
+      var e = sanitizeImportedEntry(raw, idx);
+      var base = e.id, n = 1;
+      while(seenIds[e.id]){ e.id = base + "-" + n; n++; }
+      seenIds[e.id] = true;
+      return e;
+    });
+
+    state.master = sanitized;
+    state.cards.forEach(function(c){
+      if(!findEntry(c.gradeId)){ c.gradeId = state.master[0].id; c.price = null; }
+    });
+    fleetSort.field = null; fleetSort.dir = "asc";
+    persist();
+    renderAll();
+    window.alert(sanitized.length + "件の車種データをインポートしました。");
+  }
+
   function renderFleetTable(){
     var table = document.getElementById("fleetTable");
     var thead = table.querySelector("thead");
     var tbody = table.querySelector("tbody");
-    thead.innerHTML = "<tr>"+
-      "<th>メーカー</th><th>モデル</th><th>グレード</th>"+
-      "<th class=\"num-h\">乗り出し価格(円)</th>"+
-      "<th class=\"num-h\">燃費/電費</th><th>燃料種別</th>"+
-      "<th>税区分</th><th>リセール傾向</th><th>車種アイコン</th>"+
-      "<th class=\"num-h\">年間メンテ目安(円)</th><th class=\"num-h\">車検費用/2年(円)</th>"+
-      "<th>画像URL(任意)</th><th></th></tr>";
+    thead.innerHTML = buildFleetTheadHTML();
+    thead.removeEventListener("click", handleFleetTheadClick);
+    thead.addEventListener("click", handleFleetTheadClick);
     tbody.innerHTML = "";
 
-    state.master.forEach(function(entry){
+    var rows = state.master;
+    if(fleetSort.field){
+      var activeCol = null;
+      for(var i=0;i<FLEET_COLUMNS.length;i++){ if(FLEET_COLUMNS[i].field === fleetSort.field){ activeCol = FLEET_COLUMNS[i]; break; } }
+      if(activeCol){
+        rows = state.master.slice().sort(function(a,b){
+          var va = fleetSortValue(a, activeCol), vb = fleetSortValue(b, activeCol);
+          var cmp = (typeof va === "number" && typeof vb === "number") ? (va - vb) : String(va).localeCompare(String(vb), "ja");
+          return fleetSort.dir === "desc" ? -cmp : cmp;
+        });
+      }
+    }
+
+    rows.forEach(function(entry){
       var tr = document.createElement("tr");
       tr.dataset.id = entry.id;
       var econUnit = entry.fuelType === "ev" ? "km/kWh" : "km/L";
@@ -625,8 +775,27 @@
     state.cards.forEach(function(c){
       if(!findEntry(c.gradeId)){ c.gradeId = state.master[0].id; c.price = null; }
     });
+    fleetSort.field = null; fleetSort.dir = "asc";
     persist();
     renderAll();
+  });
+
+  document.getElementById("exportFleetJson").addEventListener("click", function(){
+    exportFleetJSON();
+  });
+
+  document.getElementById("importFleetJsonBtn").addEventListener("click", function(){
+    document.getElementById("importFleetJsonInput").click();
+  });
+
+  document.getElementById("importFleetJsonInput").addEventListener("change", function(ev){
+    var file = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if(!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){ importFleetJSON(String(reader.result)); };
+    reader.onerror = function(){ window.alert("ファイルの読み込みに失敗しました。"); };
+    reader.readAsText(file);
   });
 
   /* ============================================================

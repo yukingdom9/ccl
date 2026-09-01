@@ -259,6 +259,34 @@ table.fleet-table{ border-collapse:collapse; width:100%; min-width:1280px; font-
 table.fleet-table th, table.fleet-table td{ padding:7px 9px; border-bottom:1px solid var(--border); text-align:left; }
 table.fleet-table thead th{ font-family:var(--font-display); font-weight:500; font-size:0.66rem; letter-spacing:.04em; text-transform:uppercase; color:var(--ink-3); white-space:nowrap; }
 table.fleet-table td.num, table.fleet-table th.num-h{ text-align:right; }
+
+/* ---- fleet table column sort (Excel風フィルター) ---- */
+.th-wrap{ display:inline-flex; align-items:center; gap:4px; position:relative; }
+table.fleet-table th.num-h .th-wrap{ justify-content:flex-end; }
+.th-label{ white-space:nowrap; }
+.th-sort-btn{
+  display:inline-flex; align-items:center; justify-content:center;
+  width:16px; height:16px; padding:0; border:0; background:transparent; color:var(--ink-3);
+  cursor:pointer; border-radius:4px; flex:none;
+}
+.th-sort-btn:hover{ background:var(--border); color:var(--ink); }
+.th-sort-btn svg{ display:block; }
+.th-sort-btn .tri-up, .th-sort-btn .tri-down{ fill:var(--ink-3); }
+.th-wrap.sorted-asc .th-sort-btn .tri-up{ fill:var(--accent-solid); }
+.th-wrap.sorted-desc .th-sort-btn .tri-down{ fill:var(--accent-solid); }
+.th-sort-menu{
+  position:absolute; top:calc(100% + 4px); left:0; z-index:20;
+  background:var(--surface-raised); border:1px solid var(--border-strong); border-radius:8px;
+  box-shadow:var(--shadow); padding:4px; display:flex; flex-direction:column; min-width:150px;
+  text-transform:none; letter-spacing:normal; font-family:var(--font-body);
+}
+.th-sort-menu[hidden]{ display:none; }
+.th-sort-menu button{
+  border:0; background:transparent; text-align:left; padding:7px 9px; border-radius:6px;
+  font-size:0.78rem; font-weight:400; text-transform:none; letter-spacing:normal;
+  color:var(--ink); cursor:pointer; white-space:nowrap;
+}
+.th-sort-menu button:hover{ background:var(--accent-soft); color:var(--accent); }
 table.fleet-table input, table.fleet-table select{ width:100%; padding:5px 7px; font-size:0.8rem; border-radius:6px; border:1px solid var(--border-strong); background:var(--surface-alt); color:var(--ink); }
 table.fleet-table td .row-actions{ display:flex; gap:6px; white-space:nowrap; }
 .mini-btn{

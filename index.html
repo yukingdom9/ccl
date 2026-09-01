@@ -52,6 +52,9 @@
       </div>
       <div class="fleet-actions">
         <button class="btn" id="addFleetRow" type="button">＋ 新しい車種を追加</button>
+        <button class="btn ghost" id="exportFleetJson" type="button">⬇ エクスポート</button>
+        <button class="btn ghost" id="importFleetJsonBtn" type="button">⬆ インポート</button>
+        <input type="file" id="importFleetJsonInput" accept="application/json,.json" hidden>
         <button class="btn ghost" id="resetFleet" type="button">初期データに戻す</button>
       </div>
     </div>
@@ -59,7 +62,7 @@
 
   <footer>
     <strong>この試算について：</strong>掲載している乗り出し価格・燃費・税額・メンテ費用は比較用のおおよその目安です。実際の金額はディーラーの見積書、車検証記載の排気量、任意保険料などにより変わります。購入の最終判断は必ず販売店・公式資料でご確認ください。自動車税は2019年10月以降登録の新税率をもとにした概算、メンテ費は消耗品費と車検費用（2年ごと）を年あたりに均した目安です。車の画像は車種を自動判定したシルエットで、実車の外観とは異なります。<br>
-    入力したデータは、このブラウザのlocalStorageにのみ保存され、外部には送信されません。ブラウザのサイトデータを削除すると入力内容も消去されます。
+    入力したデータは、このブラウザのlocalStorageにのみ保存され、外部には送信されません。ブラウザのサイトデータを削除すると入力内容も消去されます。消えてほしくない場合は、エクスポートでバックアップしてください。<br>
   </footer>
 
 </div>
