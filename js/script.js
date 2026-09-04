@@ -94,6 +94,32 @@
 
   var STORAGE_KEY = "car-comparison-state";
 
+  // 初回アクセス時（保存データがまだない場合）に読み込む車種データファイルと、
+  // その中から最初に比較表へ並べる3台。
+  var FLEET_DATA_URL = "car-fleet-all-makers.json";
+  var DEFAULT_CARD_GRADE_IDS = [
+    "toyota-rav4-adventure-hv-e-four",     // トヨタ RAV4 Adventure（ハイブリッド・E-Four）
+    "toyota-yariscross-z-hv-e-four",       // トヨタ ヤリスクロス Z（ハイブリッド・E-Four）
+    "honda-vezel-e-hev-z-hv-4wd"           // ホンダ ヴェゼル e:HEV Z（ハイブリッド・4WD）
+  ];
+  // car-fleet-all-makers.json の取得に失敗した場合のフォールバック（回線がない/file://で開いた等）。
+  var INITIAL_MASTER = null;
+
+  function fetchFleetData(){
+    return fetch(FLEET_DATA_URL)
+      .then(function(res){
+        if(!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function(data){
+        return (Array.isArray(data) && data.length) ? data : null;
+      })
+      .catch(function(err){
+        console.error("車種データ(" + FLEET_DATA_URL + ")の読み込みに失敗しました。", err);
+        return null;
+      });
+  }
+
   /* ============================================================
    * 自動車シルエット（写真がない場合の自動表示用アイコン）
    * ========================================================== */
@@ -132,9 +158,9 @@
   var uidN = 0;
   function uid(prefix){ uidN++; return prefix + "-" + Date.now().toString(36) + uidN; }
 
-  function normalizeState(parsed){
+  function normalizeState(parsed, masterFallback){
     var fallback = {
-      master: DEFAULT_MASTER.map(function(e){ return Object.assign({}, e); }),
+      master: (masterFallback || DEFAULT_MASTER).map(function(e){ return Object.assign({}, e); }),
       fuelPrices: Object.assign({}, DEFAULT_FUEL_PRICES),
       years: DEFAULT_YEARS,
       annualKm: DEFAULT_KM,
@@ -159,15 +185,15 @@
     if(el) el.hidden = true;
   }
 
-  function loadState(){
+  function loadState(masterFallback){
     try{
       var raw = window.localStorage.getItem(STORAGE_KEY);
       hideStorageError();
-      return Promise.resolve(normalizeState(raw ? JSON.parse(raw) : null));
+      return Promise.resolve(normalizeState(raw ? JSON.parse(raw) : null, masterFallback));
     }catch(err){
       console.error("ブラウザの保存データを読み込めませんでした。", err);
       showStorageError();
-      return Promise.resolve(normalizeState(null));
+      return Promise.resolve(normalizeState(null, masterFallback));
     }
   }
 
@@ -191,13 +217,18 @@
   }
   function modelKeyOf(e){ return e.maker + "｜" + e.model; }
   function groupedByModel(){
-    var order = [], map = {};
+    var makerOrder = [], modelOrder = [], modelMap = {}, modelsByMaker = {};
     state.master.forEach(function(e){
+      if(makerOrder.indexOf(e.maker) === -1){ makerOrder.push(e.maker); modelsByMaker[e.maker] = []; }
       var k = modelKeyOf(e);
-      if(!map[k]){ map[k] = []; order.push(k); }
-      map[k].push(e);
+      if(!modelMap[k]){
+        modelMap[k] = [];
+        modelOrder.push(k);
+        modelsByMaker[e.maker].push(k);
+      }
+      modelMap[k].push(e);
     });
-    return {order:order, map:map};
+    return {order:modelOrder, map:modelMap, makerOrder:makerOrder, modelsByMaker:modelsByMaker};
   }
 
   /* ============================================================
@@ -417,13 +448,29 @@
       });
       top.appendChild(badge); top.appendChild(removeBtn);
 
-      var modelSelect = document.createElement("select"); modelSelect.className = "select-pill";
-      grouped.order.forEach(function(mk){
-        var o = document.createElement("option"); o.value = mk; o.textContent = mk.replace("｜"," ");
-        if(modelKeyOf(e) === mk) o.selected = true;
-        modelSelect.appendChild(o);
+      var makerSelect = document.createElement("select"); makerSelect.className = "select-pill maker-select";
+      makerSelect.setAttribute("aria-label","メーカー");
+      grouped.makerOrder.forEach(function(mk){
+        var o = document.createElement("option"); o.value = mk; o.textContent = mk;
+        if(e.maker === mk) o.selected = true;
+        makerSelect.appendChild(o);
       });
+
+      var modelSelect = document.createElement("select"); modelSelect.className = "select-pill";
+      modelSelect.setAttribute("aria-label","車種");
+      function fillModels(maker, selectedModelKey){
+        modelSelect.innerHTML = "";
+        (grouped.modelsByMaker[maker] || []).forEach(function(mk){
+          var modelName = grouped.map[mk][0].model;
+          var o = document.createElement("option"); o.value = mk; o.textContent = modelName;
+          if(mk === selectedModelKey) o.selected = true;
+          modelSelect.appendChild(o);
+        });
+      }
+      fillModels(e.maker, modelKeyOf(e));
+
       var gradeSelect = document.createElement("select"); gradeSelect.className = "select-pill grade-select";
+      gradeSelect.setAttribute("aria-label","グレード");
       function fillGrades(modelKey, selectId){
         gradeSelect.innerHTML = "";
         (grouped.map[modelKey] || []).forEach(function(g){
@@ -433,6 +480,14 @@
         });
       }
       fillGrades(modelKeyOf(e), e.id);
+
+      makerSelect.addEventListener("change", function(){
+        var maker = makerSelect.value;
+        var models = grouped.modelsByMaker[maker] || [];
+        var firstModelKey = models.length ? models[0] : null;
+        fillModels(maker, firstModelKey);
+        modelSelect.dispatchEvent(new Event("change"));
+      });
       modelSelect.addEventListener("change", function(){
         var opts = grouped.map[modelSelect.value] || [];
         fillGrades(modelSelect.value, opts.length ? opts[0].id : null);
@@ -445,6 +500,7 @@
 
       headWrap.appendChild(imgBox);
       headWrap.appendChild(top);
+      headWrap.appendChild(makerSelect);
       headWrap.appendChild(modelSelect);
       headWrap.appendChild(gradeSelect);
       grid.appendChild(cell({col:col, row:ROW.HEAD, node:headWrap}));
@@ -771,7 +827,7 @@
 
   document.getElementById("resetFleet").addEventListener("click", function(){
     if(!window.confirm("車種データを初期状態に戻します。追加・編集した内容は失われます。よろしいですか？")) return;
-    state.master = DEFAULT_MASTER.map(function(e){ return Object.assign({}, e); });
+    state.master = (INITIAL_MASTER || DEFAULT_MASTER).map(function(e){ return Object.assign({}, e); });
     state.cards.forEach(function(c){
       if(!findEntry(c.gradeId)){ c.gradeId = state.master[0].id; c.price = null; }
     });
@@ -808,16 +864,17 @@
   }
 
   function boot(){
-    loadState().then(function(s){
-      state = s;
-      if(!state.cards){
-        state.cards = [
-          {cardId: uid("card"), gradeId:"toyota-rav4-adventure", price:null},
-          {cardId: uid("card"), gradeId:"mazda-cx5-L4WD", price:null},
-          {cardId: uid("card"), gradeId:"toyota-yariscross-z-efore", price:null}
-        ];
-      }
-      renderAll();
+    fetchFleetData().then(function(fleet){
+      INITIAL_MASTER = fleet;
+      return loadState(fleet).then(function(s){
+        state = s;
+        if(!state.cards){
+          var ids = DEFAULT_CARD_GRADE_IDS.filter(function(id){ return findEntry(id); });
+          if(!ids.length){ ids = state.master.slice(0,3).map(function(e){ return e.id; }); }
+          state.cards = ids.map(function(id){ return {cardId: uid("card"), gradeId:id, price:null}; });
+        }
+        renderAll();
+      });
     });
   }
 

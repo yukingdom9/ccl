@@ -212,7 +212,9 @@ input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-v
 .icon-btn:hover{ background:var(--border); color:var(--ink); }
 .icon-btn:disabled{ opacity:.35; cursor:default; }
 .icon-btn:disabled:hover{ background:transparent; color:var(--ink-3); }
+.col-head{ gap:6px; }
 .col-head select.select-pill{ width:100%; justify-content:space-between; }
+.col-head select.maker-select{ color:var(--ink-3); font-size:0.72rem; padding-top:6px; padding-bottom:6px; }
 .col-head select.grade-select{ color:var(--ink-2); font-size:0.85rem; }
 
 .cell.total-row{ background:var(--accent-soft); align-items:stretch; }
